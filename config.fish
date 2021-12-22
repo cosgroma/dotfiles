@@ -1,0 +1,11 @@
+if not test -d $HOME/.dfuser
+  mkdir $HOME/.dfuser
+end
+for f in $HOME/.dfuser/*.fish
+  set -l fn (basename $f);
+  source $f; and echo "sourcing $fn";
+end
+
+set -x LC_ALL "en_US.UTF-8"
+set -x LANG "en_US.UTF-8"
+set -x LANGUAGE "en_US"
