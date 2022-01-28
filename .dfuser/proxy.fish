@@ -1,0 +1,6 @@
+set -x no_proxy "localhost,127.0.0.1,.northgrum.com,.ngc,192.168.2./16,192.168.2.0/16"
+set -x http_proxy "http:/<username>:<password>@westproxy.northgrum.com:80/"
+set -x https_proxy "http://<username>:<password>@westproxy.northgrum.com:80/"
+set -x NO_PROXY "localhost,127.0.0.1,.northgrum.com,.ngc,192.168.2./16,192.168.2.0/16"
+set -x HTTP_PROXY "http://<username>:<password>@westproxy.northgrum.com:80/"
+set -x HTTPS_PROXY "http://<username>:<password>@westproxy.northgrum.com:80/"
