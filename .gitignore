@@ -124,3 +124,4 @@
 /work
 *.sublime-*
 **xvhdl.pb
+.vscode/
