@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Load argsparse library.
-. argsparse.sh
+. $(dirname $(readlink -f ${BASH_SOURCE}))/argsparse.sh
 
 argsparse_use_option show "show dotfiles list" short:s
 argsparse_use_option install "main installer" short:i
@@ -29,7 +29,7 @@ printf -v argsparse_usage_description "%s\n" \
 # Command line parsing is done here.
 argsparse_parse_options "$@"
 
-DOTFILES_BASE=$(echo $(cd $(dirname $(readlink -f ${BASH_SOURCE%/*})/../../) && pwd))
+DOTFILES_BASE=$(dirname $(readlink -f ${BASH_SOURCE%/*}))
 
 userDef=$USER
 homeDir=$HOME
@@ -221,26 +221,26 @@ if argsparse_is_option_set "show"; then
   exit;
 elif argsparse_is_option_set "install"; then
   echo "RUNNING INSTALL"
-  set_user && set_links && add_templates && write_user_config_file && write_gitconfig;
+  set_user && set_links && add_templates && write_user_config_file && write_gitconfig && set_user_permissions;
 elif argsparse_is_option_set "backup"; then
   echo "RUNNING BACKUP"
-  #backup_links;
+  backup_links && set_user_permissions;
   exit;
 elif argsparse_is_option_set "remove"; then
   echo "REMOVING DOTFILES"
-  #remove_links
+  remove_links
 elif argsparse_is_option_set "update"; then
   echo "UPDATING DOTFILES"
-  #case "${program_options[update]}" in
-  #  gitconfig ) set_gitconfig; ;;
-  #  password ) set_user_password; ;;
-  #  userpath ) set_user_path; ;;
-  #  links ) set_links; exit; ;;
-  #esac
-  #write_user_config_file;
-  #write_gitconfig;
+  case "${program_options[update]}" in
+    gitconfig ) set_gitconfig; ;;
+    password ) set_user_password; ;;
+    userpath ) set_user_path; ;;
+    links ) set_links && set_user_permissions; exit; ;;
+  esac
+  write_user_config_file;
+  write_gitconfig;
+  set_user_permissions;
 fi
-set_user_permissions;
 case $(uname) in
   Linux|Darwin) exec /bin/bash -l ;;
   *) echo "need to restart cygwin bash for changes to take effect";;
