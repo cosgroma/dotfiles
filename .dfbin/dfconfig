@@ -179,6 +179,13 @@ function show_userrc() {
   cat $usrfile
 }
 
+function set_user_permissions() {
+  if [[ ! $USER == $userDef ]]; then 
+    chmod -R 0700 $homeDir
+    chown -R $userDef:$userDef $homeDir
+  fi
+}
+
 if argsparse_is_option_set "user"; then
   userDef=${program_options[user]};
   homeDir=/home/$userDef;
@@ -192,6 +199,10 @@ if argsparse_is_option_set "non-interactive"; then
   nuser=$userDef
   if ! argsparse_is_option_set "email"; then
     echo "To use non-interactive mode, email must be provided."
+    exit
+  fi
+  if ! argsparse_is_option_set "name"; then
+    echo "To use non-interactive mode, name must be provided."
     exit
   fi
 fi
@@ -210,8 +221,7 @@ if argsparse_is_option_set "show"; then
   exit;
 elif argsparse_is_option_set "install"; then
   echo "RUNNING INSTALL"
-  set_user
-  #set_user && set_links && add_templates && write_user_config_file && write_gitconfig;
+  set_user && set_links && add_templates && write_user_config_file && write_gitconfig;
 elif argsparse_is_option_set "backup"; then
   echo "RUNNING BACKUP"
   #backup_links;
@@ -230,6 +240,7 @@ elif argsparse_is_option_set "update"; then
   #write_user_config_file;
   #write_gitconfig;
 fi
+set_user_permissions;
 case $(uname) in
   Linux|Darwin) exec /bin/bash -l ;;
   *) echo "need to restart cygwin bash for changes to take effect";;
