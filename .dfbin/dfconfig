@@ -131,6 +131,7 @@ function write_user_config_file() {
   if [[ $USER == $userDef ]]; then 
     env > $homeDir/.userenv.sh
   else
+    #sudo -Hiu $userDef env > $homeDir/.userenv.sh
     su - $userDef -c env > $homeDir/.userenv.sh
   fi;
 }
@@ -241,7 +242,9 @@ elif argsparse_is_option_set "update"; then
   write_gitconfig;
   set_user_permissions;
 fi
-case $(uname) in
-  Linux|Darwin) exec /bin/bash -l ;;
-  *) echo "need to restart cygwin bash for changes to take effect";;
-esac
+if [[ $USER == $userDef ]]; then 
+  case $(uname) in
+    Linux|Darwin) exec /bin/bash -l ;;
+    *) echo "need to restart cygwin bash for changes to take effect";;
+  esac
+fi
