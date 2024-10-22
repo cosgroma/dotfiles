@@ -7,3 +7,7 @@
 [submodule ".vim/bundle/vim-slim"]
 	path = .vim/bundle/vim-slim
 	url = https://github.com/slim-template/vim-slim
+[submodule "vim-ruby"]
+	url = https://github.northgrum.com/vim-ruby/vim-ruby.git
+[submodule "vim-slim"]
+	url = https://github.northgrum.com/slim-template/vim-slim
