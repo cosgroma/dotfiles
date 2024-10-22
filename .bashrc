@@ -69,15 +69,10 @@ export PS2='> '
 export PS4='+ '
 
 [[ -e $HOME/.dfuser ]] || mkdir $HOME/.dfuser
-for f in `find $HOME/.dfuser -name "*.sh"`; do
+for f in `find $HOME/.dfuser -maxdepth 1 -name "*.sh" | sort | uniq`; do
+  echo $f
   fn=$(basename $f)
   [[ $fn =~ ^_ ]] && echo "skipping " $fn || {
     source $f && echo "sourcing $fn";
   };
 done;
-
-#export NVM_DIR="$HOME/.nvm"
-#[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-#[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
-export no_proxy=$no_proxy,192.168.2.0/16
