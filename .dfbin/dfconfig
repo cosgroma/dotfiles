@@ -1,10 +1,14 @@
 #!/bin/bash
 
 # Load argsparse library.
-. argsparse.sh
+. $(dirname $(readlink -f ${BASH_SOURCE}))/argsparse.sh
 
 argsparse_use_option show "show dotfiles list" short:s
 argsparse_use_option install "main installer" short:i
+argsparse_use_option non-interactive "enable non-interactive mode." short:n require:"install email"
+argsparse_use_option user "define which user to install for" short:U require:"install" value
+argsparse_use_option email "define email address of user to use for git" short:e require:"install" value
+argsparse_use_option name "define full name of user to use for git" require:"install" value
 argsparse_use_option remove "remove dotfiles" short:r
 argsparse_use_option update "parameterized update" short:u value
 option_update_values=(gitconfig password userpath links)
@@ -16,6 +20,7 @@ printf -v argsparse_usage_description "%s\n" \
   " $(basename $0)" \
   " $(basename $0) -i" \
   " $(basename $0) --install" \
+  " $(basename $0) --user <user> --email <email address> --name <name> --non-interactive --install"\
   " $(basename $0) --backup" \
   " $(basename $0) --update <gitconfig|password|userpath|links>" \
   " $(basename $0) --remove" \
@@ -24,11 +29,13 @@ printf -v argsparse_usage_description "%s\n" \
 # Command line parsing is done here.
 argsparse_parse_options "$@"
 
-DOTFILES_BASE=$(echo $(cd $(dirname $(readlink -f ${BASH_SOURCE%/*})/../../) && pwd))
+DOTFILES_BASE=$(dirname $(readlink -f ${BASH_SOURCE%/*}))
 
-usrfile=$HOME/.userrc
+userDef=$USER
+homeDir=$HOME
+usrfile=$homeDir/.userrc
 
-if [[ -e $usrfile ]]; then source $usrfile; fi #touch $usrfile; fi;
+#if [[ -e $usrfile ]]; then source $usrfile; fi #touch $usrfile; fi;
 
 
 dflist=(.ackrc \
@@ -64,11 +71,11 @@ dflist=(.ackrc \
 .dfbin )
 
 function set_user_path() {
-  if [[ -e $HOME/.userpath.sh ]]; then
-    mkdir -p $HOME/.oldrcs;
-    cp $HOME/.userpath.sh $HOME/.oldrcs/.userpath.$(date +%Y%m%d%H%M%S).sh
+  if [[ -e $homeDir/.userpath.sh ]]; then
+    mkdir -p $homeDir/.oldrcs;
+    cp $homeDir/.userpath.sh $homeDir/.oldrcs/.userpath.$(date +%Y%m%d%H%M%S).sh
   fi
-  cp $DOTFILES_BASE/.userpath.template.sh $HOME/.userpath.sh;
+  cp $DOTFILES_BASE/.userpath.template.sh $homeDir/.userpath.sh;
 }
 
 function set_gitconfig() {
@@ -108,20 +115,25 @@ function set_user() {
 }
 
 function add_templates() {
-  if ! [[ -e $HOME/.userpath.sh ]]; then
-    echo "making $HOME/.userpath.sh from template"
-    cp $DOTFILES_BASE/.userpath.template.sh $HOME/.userpath.sh
+  if ! [[ -e $homeDir/.userpath.sh ]]; then
+    echo "making $homeDir/.userpath.sh from template"
+    cp $DOTFILES_BASE/.userpath.template.sh $homeDir/.userpath.sh
   fi
 }
 
 function write_user_config_file() {
-  echo "user=$(whoami)" > $usrfile
+  echo "user=$userDef" > $usrfile
   echo "nuser=$nuser" >> $usrfile
   echo "name=\"$name\"" >> $usrfile
   echo "email=$email" >> $usrfile
   echo "userpass64=$userpass64" >> $usrfile
-  touch $HOME/.useraliases.sh
-  env > $HOME/.userenv.sh
+  touch $homeDir/.useraliases.sh
+  if [[ $USER == $userDef ]]; then 
+    env > $homeDir/.userenv.sh
+  else
+    #sudo -Hiu $userDef env > $homeDir/.userenv.sh
+    su - $userDef -c env > $homeDir/.userenv.sh
+  fi;
 }
 
 function write_gitconfig() {
@@ -131,23 +143,23 @@ function write_gitconfig() {
 function set_links() {
   echo "Setting up symlinks"
   for f in ${dflist[@]}; do
-    ln -fs $DOTFILES_BASE/$f $HOME/$f
+    ln -fs $DOTFILES_BASE/$f $homeDir/$f
   done;
 }
 
 function backup_links() {
   dirstamp=$(date +%Y%m%d%H%M%S);
-  mkdir -p $HOME/.oldrcs/$DOTFILES_BASE/$dirstamp;
-  echo "BACKING UP SYMLINKS TO : $HOME/.oldrcs/$DOTFILES_BASE/$dirstamp"
+  mkdir -p $homeDir/.oldrcs/$DOTFILES_BASE/$dirstamp;
+  echo "BACKING UP SYMLINKS TO : $homeDir/.oldrcs/$DOTFILES_BASE/$dirstamp"
   for f in ${dflist[@]}; do
-    cp $HOME/$f $HOME/.oldrcs/$DOTFILES_BASEstamp/ 2>/dev/null;
+    cp $homeDir/$f $homeDir/.oldrcs/$DOTFILES_BASEstamp/ 2>/dev/null;
   done;
 }
 
 function remove_links() {
   echo "REMOVING SYMLINKS"
   for f in ${dflist[@]}; do
-    rm -rf $HOME/$f
+    rm -rf $homeDir/$f
   done;
 }
 
@@ -168,29 +180,71 @@ function show_userrc() {
   cat $usrfile
 }
 
+function set_user_permissions() {
+  if [[ ! $USER == $userDef ]]; then 
+    chmod -R 0700 $homeDir
+    chown -R $userDef:$userDef $homeDir
+  fi
+}
+
+if argsparse_is_option_set "user"; then
+  userDef=${program_options[user]};
+  homeDir=/home/$userDef;
+  usrfile=$homeDir/.userrc
+  echo "Setting up for $userDef"
+  if [[ -e $usrfile ]]; then source $usrfile; fi #touch $usrfile; fi;
+fi
+
+if argsparse_is_option_set "non-interactive"; then
+  userpass64="\"override with base64 on your password\""
+  nuser=$userDef
+  if ! argsparse_is_option_set "email"; then
+    echo "To use non-interactive mode, email must be provided."
+    exit
+  fi
+  if ! argsparse_is_option_set "name"; then
+    echo "To use non-interactive mode, name must be provided."
+    exit
+  fi
+fi
+
+if argsparse_is_option_set "email"; then
+  email=${program_options[email]};
+fi
+
+if argsparse_is_option_set "name"; then
+  name=${program_options[name]};
+fi
+
 if argsparse_is_option_set "show"; then
   echo "SHOWING CONFIGURATION"
   show_config && show_userrc;
   exit;
 elif argsparse_is_option_set "install"; then
   echo "RUNNING INSTALL"
-  set_user && set_links && add_templates && write_user_config_file && write_gitconfig;
+  set_user && set_links && add_templates && write_user_config_file && write_gitconfig && set_user_permissions;
 elif argsparse_is_option_set "backup"; then
-  backup_links;
+  echo "RUNNING BACKUP"
+  backup_links && set_user_permissions;
   exit;
 elif argsparse_is_option_set "remove"; then
+  echo "REMOVING DOTFILES"
   remove_links
 elif argsparse_is_option_set "update"; then
+  echo "UPDATING DOTFILES"
   case "${program_options[update]}" in
     gitconfig ) set_gitconfig; ;;
     password ) set_user_password; ;;
     userpath ) set_user_path; ;;
-    links ) set_links; exit; ;;
+    links ) set_links && set_user_permissions; exit; ;;
   esac
   write_user_config_file;
   write_gitconfig;
+  set_user_permissions;
 fi
-case $(uname) in
-  Linux|Darwin) exec /bin/bash -l ;;
-  *) echo "need to restart cygwin bash for changes to take effect";;
-esac
+if [[ $USER == $userDef ]]; then 
+  case $(uname) in
+    Linux|Darwin) exec /bin/bash -l ;;
+    *) echo "need to restart cygwin bash for changes to take effect";;
+  esac
+fi

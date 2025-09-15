@@ -1,0 +1,62 @@
+#!/bin/bash
+
+Help()
+{
+   # Display Help
+   echo "Pull docker images down and pushes them to another registry."
+   echo
+   echo "Syntax: scriptTemplate [-h] [-f <filter string>] [original image] [transfer registry]"
+   echo "options:"
+   echo "h                     Print this Help."
+   echo "f <filter string>     Does not push any images that matches this filter."
+}
+
+grep_filter="no_filter_exists_like_this"
+
+# Get the options
+while getopts ":hf:" option; do
+    case $option in
+        h) # display Help
+            Help
+            exit;;
+        f) # filter string
+            grep_filter=$OPTARG
+            echo "Filter set to: '$grep_filter'";;
+        \?) # Invalid option
+            echo "Error: Invalid option"
+            exit;;
+   esac
+done
+
+if [ -z "${@:(-2):1}" ]
+then
+    echo "No source image specified."
+    exit 1
+else
+    echo "Pulling ${@:(-2):1}"
+fi
+original_image="${@:(-2):1}"
+
+if [ -z "${@: -1}" ]
+then
+    echo "No target registry specified."
+    exit 1
+else
+    echo "Pushing to ${@: -1}"
+fi
+target_acr="${@: -1}"
+minimum_version="0.0"
+
+# Download all images
+docker pull $original_image --all-tags
+
+# Get all images published after $minimum_version
+# format output to be: 
+#   docker tag ORIGINAL_IMAGE_NAME:VERSION TARGET_IMAGE_NAME:VERSION |
+#   docker push TARGET_IMAGE_NAME:VERSION
+# then filter the result, removing any entries containing words defined on $grep_filter (i.e. rc, beta, alpha, etc)
+# finally, execute those as commands
+docker images $original_image \
+  --format "docker tag {{.Repository}}:{{.Tag}} $target_acr/{{index (split .Repository \"/\") 1}}/{{index (split .Repository \"/\") 2}}:{{.Tag}} | docker push $target_acr/{{index (split .Repository \"/\") 1}}/{{index (split .Repository \"/\") 2}}:{{.Tag}}" | 
+  grep -vE $grep_filter |
+  bash

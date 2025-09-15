@@ -21,6 +21,7 @@ source $HOME/.bash_functions.sh
 
 DEF_PATH=$PATH
 
+
 if [[ -e $HOME/.userpath.sh ]]; then
     source $HOME/.userpath.sh
 else
