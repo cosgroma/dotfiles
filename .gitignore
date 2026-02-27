@@ -125,3 +125,4 @@
 *.sublime-*
 **xvhdl.pb
 .vscode/
+*.jar
